@@ -2,7 +2,7 @@
 
 ## Status
 
-Planning document only. No deployment configuration has been changed by this plan.
+Planning document plus a loopback-only execution broker proof of concept. No deployment configuration has been changed.
 
 The current `docker-compose.yml` remains the active configuration. Do not use it for an untrusted or production environment until the isolation work below has been implemented and validated.
 
@@ -34,6 +34,21 @@ The OpenCode/MCP control plane must not have access to the host's privileged Doc
 
 A category-based Docker socket proxy is not an adequate replacement if it still permits arbitrary container creation or equivalent host-control operations.
 
+
+## First broker prototype
+
+A deliberately limited prototype now lives under `broker/`:
+
+- `broker/server.py` exposes `GET /healthz` and authenticated `POST /v1/jobs`.
+- It binds only to IPv4 loopback and requires a 256-bit hexadecimal bearer token.
+- It accepts exactly one job type, `broker_self_test`, with exactly two fields: `job_type` and `request_id`.
+- It launches a fixed local Python self-test using an argv array and `shell=False`; the caller cannot choose a command, target, arguments, environment, working directory, volume or Docker operation.
+- It limits request body size, worker runtime and returned output; rejects unknown fields and duplicate JSON keys.
+
+This is **not** yet an isolated worker or a production broker. It executes a fixed local process as the broker's current OS identity, has no TLS, no replay protection, no durable queue, no Docker/Podman integration, no target scope enforcement and no egress filtering. The loopback restriction is intentional. Do not expose it to another machine or container network.
+
+The prototype's purpose is to validate the narrow request/response contract and CI tests before implementing a separate worker runtime inside a disposable VM.
+
 ## Implementation sequence
 
 ### Phase 1 — Inventory and interface definition
@@ -48,13 +63,13 @@ A category-based Docker socket proxy is not an adequate replacement if it still 
 
 ### Phase 2 — Broker proof of concept
 
-- Implement an authenticated broker API with a strict job schema.
+- Implement an authenticated broker API with a strict job schema. The initial loopback-only prototype exists under `broker/`.
 - Reject unknown job types, unknown fields, out-of-scope targets and invalid limits.
 - Do not expose a generic Docker API endpoint.
 - Add unit and integration tests for authorization, malformed requests, replay, timeouts, cancellation and output caps.
 - Use a disposable VM for the first execution backend.
 
-**Exit criteria:** broker tests pass and the worker can execute a harmless fixed test job without access to the host Docker socket.
+**Exit criteria:** broker API tests pass; then demonstrate the broker process and its fixed self-test running in a disposable VM without any host Docker socket mounted. The first prototype alone does not satisfy this full exit criterion.
 
 ### Phase 3 — MCP integration
 
