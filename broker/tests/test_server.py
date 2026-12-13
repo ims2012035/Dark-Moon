@@ -143,7 +143,7 @@ class ExecutionBrokerHTTPTests(unittest.TestCase):
         self.assertEqual(status, 415)
         self.assertEqual(result, {"error": "content_type_must_be_application_json"})
 
-    def test_missing_content_length_is_rejected(self):
+    def test_chunked_transfer_encoding_is_rejected(self):
         status, result = self.request(
             "POST",
             "/v1/jobs",

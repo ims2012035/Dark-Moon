@@ -17,14 +17,12 @@ import re
 import subprocess
 import sys
 from typing import Any
-from urllib.parse import urlsplit
 
 
 LOGGER = logging.getLogger("darkmoon.execution_broker")
 
 MAX_BODY_BYTES = 4096
 MAX_OUTPUT_BYTES = 1024
-MAX_REQUEST_ID_LENGTH = 64
 MAX_JOB_TIMEOUT_SECONDS = 3
 SELF_TEST_JOB = "broker_self_test"
 SELF_TEST_PROGRAM = "print('darkmoon-worker-ok')"
@@ -80,8 +78,8 @@ def _parse_job_request(payload: bytes) -> dict[str, str]:
 
     job_type = body["job_type"]
     request_id = body["request_id"]
-    if job_type != SELF_TEST_JOB:
-        raise RequestError("unsupported job_type")
+    if not isinstance(job_type, str) or not job_type or len(job_type) > 64:
+        raise RequestError("job_type must be a non-empty string of at most 64 characters")
     if not isinstance(request_id, str) or REQUEST_ID_PATTERN.fullmatch(request_id) is None:
         raise RequestError("request_id must contain 1-64 letters, digits, underscores or hyphens")
 
